@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B2C 跨境题库 · 刷题系统</title>
+<link rel="stylesheet" href="styles.css?v=5">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <div class="brand">
+      <div class="brand-mark">B2C</div>
+      <div>
+        <h1>跨境题库刷题系统</h1>
+        <p>速卖通 · 亚马逊 · 跨境电商实务 &nbsp;|&nbsp; 刷题 · 自测 · 错题本</p>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+</header>
+
+<nav class="tabs-wrap"><div class="tabs" id="tabs">
+  <button class="tab active" data-mode="practice">📘 练习模式</button>
+  <button class="tab" data-mode="exam">⏱ 模拟考试</button>
+  <button class="tab" data-mode="wrong">❌ 错题本 <span class="tab-badge" id="wrongBadge">0</span></button>
+  <button class="tab" data-mode="favorite">⭐ 收藏夹 <span class="tab-badge" id="favBadge">0</span></button>
+</div></nav>
+
+<main class="layout">
+  <aside class="card sheet" id="sheet"></aside>
+  <section class="main-col" id="mainCol">
+    <div id="notice" class="notice"></div>
+    <div id="examBar" class="exam-bar hidden"></div>
+    <div id="questionCard" class="card question-card"></div>
+    <div id="pager" class="pager"></div>
+  </section>
+</main>
+
+<div class="modal hidden" id="modal"><div class="modal-card" id="modalCard"></div></div>
+<div class="lightbox hidden" id="lightbox">
+  <button class="lb-close" id="lbClose" title="关闭">✕</button>
+  <img id="lightboxImg" alt="题目图片放大">
+  <div class="lb-caption" id="lbCaption"></div>
+</div>
+
+<script src="data/single1.js?v=5"></script>
+<script src="data/single2.js?v=5"></script>
+<script src="data/single3.js?v=5"></script>
+<script src="data/multi1.js?v=5"></script>
+<script src="data/multi2.js?v=5"></script>
+<script src="data/judge.js?v=5"></script>
+<script src="data/order.js?v=5"></script>
+<script src="data/match1.js?v=5"></script>
+<script src="data/match2.js?v=5"></script>
+<script src="js/core.js?v=5"></script>
+<script src="js/exam.js?v=5"></script>
+<script src="js/ui.js?v=5"></script>
+<script src="js/ui-question.js?v=5"></script>
+<script src="js/handlers.js?v=5"></script>
+<script src="js/main.js?v=5"></script>
+</body>
+</html>
