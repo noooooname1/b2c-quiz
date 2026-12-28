@@ -2,6 +2,7 @@
 window.QUESTIONS = (window.QUESTIONS || []).concat([
   {
     id: 48, type: "match", score: 4, topic: "限时限量折扣",
+    flag: "outdated", flagNote: "题图截自 2019 年旧版速卖通卖家后台界面，新版导航与视觉已调整，但活动创建逻辑（选入口→填基本信息→加商品→设折扣库存）一致。",
     stem: "速卖通限时限量折扣操作连连看（将第1组操作步骤与第2组截图配对，截图见题图）",
     image: "assets/q48_right.png",
     imageCaption: "题图（原截图右半部分）：第2组 A、B、C、D 四张操作截图",

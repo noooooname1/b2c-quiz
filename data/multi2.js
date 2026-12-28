@@ -16,10 +16,11 @@ window.QUESTIONS = (window.QUESTIONS || []).concat([
   },
   {
     id: 30, type: "multiple", score: 1.5, topic: "商品卖点FABE",
+    flag: "disputed", flagNote: "疑似原卷出题瑕疵：标准 FABE 中 E = Evidence（证据），B = Benefit（利益）。本题选项 B/C/D 更像利益（B）的表述，暂按原卷多选口径给 BCD，建议考前向老师核实！",
     stem: "FABE法则中，E指的是（　）。",
     options: ["发挥的功能", "提升的成效", "产生的功效", "解决的问题"],
     answer: "BCD",
-    analysis: "标准 FABE 中，F=Feature（特征/功能）、A=Advantage（优势）、B=Benefit（利益，给客户带来的好处）、E=Evidence（证据/证明）。本题为多选题，四个选项都以“成效、功效、问题解决”等利益表述呈现，按题库多选口径选 B、C、D；A“发挥的功能”对应 F，不是利益/证明层面的表述。（提示：若按标准定义，E 的字面含义是 Evidence 证据。）"
+    analysis: "标准 FABE 法则中：\n• F = Feature（特征/属性/功能）\n• A = Advantage（优势）\n• B = Benefit（利益，给客户带来的实际好处）\n• E = Evidence（证据/证明，如质检报告、认证、案例、评价等）\n本题疑似原卷把 B（利益）与 E（证据）混淆：A“发挥的功能”对应 F，而 B/C/D 都是效果/利益层面的表述，按老题库多选口径暂选 BCD。考试如遇此题建议结合课堂PPT或老师口径确认。"
   },
   {
     id: 31, type: "multiple", score: 1.5, topic: "选品",

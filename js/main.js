@@ -14,10 +14,58 @@ function initEvents() {
   });
   initDragEvents();
   document.getElementById("lbClose").addEventListener("click", function (e) { e.stopPropagation(); closeLightbox(); });
+  let imeComposing = false;
+  document.addEventListener("compositionstart", function (e) {
+    if (e.target && e.target.id === "sheetSearch") imeComposing = true;
+  });
+  document.addEventListener("compositionend", function (e) {
+    if (e.target && e.target.id === "sheetSearch") {
+      imeComposing = false;
+      state.searchQuery = e.target.value;
+      save(); render();
+    }
+  });
+  document.addEventListener("input", function (e) {
+    if (e.target && e.target.id === "sheetSearch" && !imeComposing) {
+      state.searchQuery = e.target.value;
+      save(); render();
+    }
+  });
+  const importEl = document.getElementById("importFile");
+  if (importEl) {
+    importEl.addEventListener("change", function () {
+      if (this.files && this.files[0]) importProgress(this.files[0]);
+    });
+  }
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") {
       if (!document.getElementById("lightbox").classList.contains("hidden")) { closeLightbox(); return; }
       if (!document.getElementById("modal").classList.contains("hidden")) { closeModal(); return; }
+    }
+    const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : "";
+    if (tag === "input" || tag === "textarea" || tag === "select") return;
+    if (!document.getElementById("modal").classList.contains("hidden")) return;
+    if (!document.getElementById("lightbox").classList.contains("hidden")) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "ArrowLeft") { e.preventDefault(); moveCurrent(-1); return; }
+    if (e.key === "ArrowRight") { e.preventDefault(); moveCurrent(1); return; }
+    const k = e.key.toLowerCase();
+    if (k === "f") { toggleFav(); return; }
+    const q = currentQuestion();
+    if (!q) return;
+    if (e.key === "Enter") {
+      if (state.mode === "practice" && state.reciteMode) { moveCurrent(1); return; }
+      if (isLocked(q)) { moveCurrent(1); return; }
+      if (!isExamRunning()) { e.preventDefault(); submitCurrent(); }
+      return;
+    }
+    if ((q.type === "single" || q.type === "multiple" || q.type === "judge") && !isLocked(q) && !(state.mode === "practice" && state.reciteMode)) {
+      const idxMap = { "1": 0, "2": 1, "3": 2, "4": 3, "a": 0, "b": 1, "c": 2, "d": 3 };
+      const idx = idxMap[k];
+      if (idx != null && q.options[idx] != null) {
+        e.preventDefault();
+        clickOption(q, String.fromCharCode(65 + idx));
+      }
     }
   });
   window.addEventListener("beforeunload", function () { save(); });

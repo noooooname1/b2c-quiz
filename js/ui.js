@@ -26,8 +26,11 @@ function renderNotice() {
   const el = document.getElementById("notice");
   let html = "";
   if (state.mode === "practice") {
-    if (state.filter !== "all") html += '<div class="notice info"><span>🔎</span><span>当前按题型筛选：<b>' + TYPE_LABEL[state.filter] + '</b>，点击左侧「全部」可恢复完整题库。</span></div>';
-    html += '<div class="notice"><span>ℹ️</span><span>说明：原始压缩包截图缺少第 1、5、22 题，本程序按截图实际内容收录 <b>' + BANK.length + "</b> 题，题号保持与原卷一致。所有答案与解析均为本程序编写，供练习参考，请以课程教材为准。</span></div>";
+    if (state.reciteMode) html += '<div class="notice info"><span>📖</span><span><b>背题模式已开启</b>：直接展示参考答案、解析与规则变化提醒（不会改动做题记录）。再次点击「背题模式」可切回自测。</span></div>';
+    if (state.filter === "flagged") html += '<div class="notice"><span>⚠️</span><span>当前筛选：<b>考前必看（规则已变 / 争议题 / 原卷勘误）</b>，共 <b>' + flaggedIds().length + "</b> 题。</span></div>";
+    else if (state.filter !== "all") html += '<div class="notice info"><span>🔎</span><span>当前按题型筛选：<b>' + TYPE_LABEL[state.filter] + '</b>，点击左侧「全部」可恢复完整题库。</span></div>';
+    if (state.searchQuery && state.searchQuery.trim()) html += '<div class="notice info"><span>🔍</span><span>关键词搜索：「<b>' + esc(state.searchQuery.trim()) + "</b>」，共匹配 <b>" + getList().length + "</b> 题。</span></div>";
+    html += '<div class="notice"><span>ℹ️</span><span>原卷截图缺少第 1、5、22 题，实际收录 <b>' + BANK.length + "</b> 题（原卷合计 <b>" + TOTAL_POSSIBLE_SCORE + "</b> 分）。已按 2026 年平台新规复核并标注 <b>" + flaggedIds().length + "</b> 道重点/规则变化题，供考前参考，请以课程教材为准。</span></div>";
   } else if (state.mode === "exam") {
     if (isExamRunning()) html = '<div class="notice info"><span>⏱</span><span>考试进行中：作答自动保存，交卷后统一判分；点击左侧答题卡题号可跳转，已答题用蓝色标记。</span></div>';
   } else if (state.mode === "wrong") {
@@ -53,12 +56,16 @@ function sheetBadgeState(id) {
 function renderSheet() {
   const ids = getList();
   const el = document.getElementById("sheet");
+  const activeEl = document.activeElement;
+  const keepSearchFocus = activeEl && activeEl.id === "sheetSearch";
+  const selPos = keepSearchFocus ? activeEl.selectionStart : null;
   let answeredInList = 0;
   if (state.mode === "exam" && state.exam) {
     answeredInList = ids.filter(id => state.exam.answers[id] !== undefined).length;
   } else {
     answeredInList = ids.filter(id => state.records[id]).length;
   }
+  const pct = ids.length ? Math.round(answeredInList / ids.length * 100) : 0;
   let progress = "共 " + ids.length + " 题";
   if (state.mode === "exam" && state.exam && state.exam.submitted && state.exam.result) {
     progress = "答对 " + state.exam.result.correctCount + " / " + state.exam.result.total;
@@ -66,18 +73,28 @@ function renderSheet() {
     progress = "已答 " + answeredInList + " / " + ids.length;
   }
   let html = '<div class="sheet-head"><span>📋 答题卡</span><span class="sheet-progress">' + progress + "</span></div>";
+  if (ids.length) html += '<div class="sheet-pbar"><i style="width:' + pct + '%"></i></div>';
   if (state.mode === "practice") {
-    const chips = [["all", "全部"], ["single", "单选"], ["multiple", "多选"], ["judge", "判断"], ["order", "排序"], ["match", "连线"]];
+    const fCount = flaggedIds().length;
+    html += '<div class="sheet-search-wrap"><input id="sheetSearch" type="search" placeholder="搜索题号 / 关键词…" value="' + esc(state.searchQuery || "") + '">' +
+      (state.searchQuery ? '<button type="button" class="search-clear" data-act="clear-search" title="清除搜索">✕</button>' : "") + "</div>";
+    html += '<button type="button" class="recite-toggle' + (state.reciteMode ? " on" : "") + '" data-act="toggle-recite">' +
+      (state.reciteMode ? "📖 背题模式：开" : "📖 开启背题模式（直看答案）") + "</button>";
+    const chips = [["all", "全部"], ["single", "单选"], ["multiple", "多选"], ["judge", "判断"], ["order", "排序"], ["match", "连线"], ["flagged", "⚠ 重点 " + fCount]];
     html += '<div class="filters">' + chips.map(c =>
-      '<button type="button" class="chip' + (state.filter === c[0] ? " active" : "") + '" data-act="filter" data-val="' + c[0] + '">' + c[1] + "</button>").join("") + "</div>";
+      '<button type="button" class="chip' + (c[0] === "flagged" ? " chip-flag" : "") + (state.filter === c[0] ? " active" : "") + '" data-act="filter" data-val="' + c[0] + '">' + c[1] + "</button>").join("") + "</div>";
   }
   if (ids.length) {
     html += '<div class="grid">' + ids.map(id => {
+      const q = BANK_BY_ID[id];
       const st = sheetBadgeState(id);
       const cls = ["qnum", st ? st : "", id === state.currentId ? "current" : ""].filter(Boolean).join(" ");
       const star = state.favorites.includes(id) ? '<span class="star">★</span>' : "";
-      return '<button type="button" class="' + cls + '" data-act="jump" data-id="' + id + '" title="第 ' + id + ' 题">' + id + star + "</button>";
+      const fdot = (q && q.flag) ? '<span class="flag-dot f-' + q.flag + '" title="' + esc(FLAG_LABEL[q.flag] || "重点") + '"></span>' : "";
+      return '<button type="button" class="' + cls + '" data-act="jump" data-id="' + id + '" title="第 ' + id + ' 题' + (q && q.flag ? " · " + (FLAG_LABEL[q.flag] || "") : "") + '">' + id + star + fdot + "</button>";
     }).join("") + "</div>";
+  } else if (state.mode === "practice" && state.searchQuery) {
+    html += '<div class="sheet-empty">没有匹配「' + esc(state.searchQuery) + '」的题目</div>';
   }
   html += '<div class="legend">';
   if (state.mode === "exam" && state.exam && !state.exam.submitted) {
@@ -85,8 +102,14 @@ function renderSheet() {
   } else {
     html += '<span><i class="dot-gray"></i>未答</span><span><i class="dot-green"></i>正确</span><span><i class="dot-red"></i>错误</span>';
   }
-  html += '<span><i class="dot-blue"></i>当前题</span><span>★ 已收藏</span></div>';
-  html += '<div class="sheet-actions"><button type="button" class="ghost danger" data-act="reset">🗑 重置进度</button>' +
-    '<button type="button" class="ghost" data-act="export">⬇ 导出记录</button></div>';
+  html += '<span><i class="dot-blue"></i>当前</span><span>★ 收藏</span><span><i class="dot-amber"></i>规则/勘误</span></div>';
+  html += '<div class="sheet-actions">' +
+    '<button type="button" class="ghost" data-act="export">⬇ 导出</button>' +
+    '<button type="button" class="ghost" data-act="import">⬆ 导入</button>' +
+    '<button type="button" class="ghost danger" data-act="reset">🗑 重置</button></div>';
   el.innerHTML = html;
+  if (keepSearchFocus) {
+    const inp = document.getElementById("sheetSearch");
+    if (inp) { inp.focus(); try { inp.setSelectionRange(selPos, selPos); } catch (_) {} }
+  }
 }

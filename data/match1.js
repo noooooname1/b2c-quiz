@@ -20,6 +20,7 @@ window.QUESTIONS = (window.QUESTIONS || []).concat([
   },
   {
     id: 46, type: "match", score: 5, topic: "标题分析",
+    flag: "typo", flagNote: "原卷第 5 项中的 “Sliver” 应为 “Silver”（银色）。另外“2024”放在实际亚马逊标题中需注意是否符合最新 75 字符精简规范。",
     stem: "亚马逊商品标题分析连连看（判断每个片段属于哪类词）",
     left: [
       { key: "1", text: "2024" },
@@ -36,6 +37,7 @@ window.QUESTIONS = (window.QUESTIONS || []).concat([
   },
   {
     id: 47, type: "match", score: 8, topic: "客服回复",
+    flag: "typo", flagNote: "原卷截图英文多处拼写有误（已适度规整便于阅读）；其中 A 项的 “WordFirst” 实际为 “WorldFirst”（万里汇）。",
     stem: "跨境客服回复连连看（将第1组客服场景与第2组英文回复配对）",
     left: [
       { key: "1", text: "回应支付" }, { key: "2", text: "订单确认" }, { key: "3", text: "回应砍价" }, { key: "4", text: "退货说明" }, { key: "5", text: "请求好评" },

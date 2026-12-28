@@ -87,16 +87,30 @@ function matchPick(side, key) {
   matchSel.side = null; matchSel.key = null;
   setDraft(q, map); save(); render();
 }
+function orderShuffle(q) {
+  if (isLocked(q)) return;
+  let arr = shuffle(q.items.map(i => i.key));
+  if (arr.join("|") === q.answer.join("|")) arr = arr.slice().reverse();
+  orderInitCache[q.id] = arr;
+  clearDraft(q);
+  save(); render();
+}
+function orderConfirm(q) {
+  if (isLocked(q)) return;
+  setDraft(q, ensureOrderDraft(q).slice());
+  save(); render();
+  toast("已保存当前排序");
+}
 function submitCurrent() {
   const q = currentQuestion(); if (!q) return;
   if (isLocked(q) || isExamRunning()) return;
-  const user = getDraft(q);
+  let user = getDraft(q);
   if (q.type === "single" || q.type === "judge") {
     if (!user) { toast("请先选择一个答案"); return; }
   } else if (q.type === "multiple") {
     if (!Array.isArray(user) || !user.length) { toast("请至少选择一个选项"); return; }
   } else if (q.type === "order") {
-    if (!Array.isArray(user) || user.length !== q.items.length) { toast("请把所有选项按顺序排完再提交"); return; }
+    if (!Array.isArray(user) || user.length !== q.items.length) user = ensureOrderDraft(q).slice();
   } else if (q.type === "match") {
     if (!user || q.left.some(l => !user[l.key])) { toast("还有未配对的项，请全部选择后再提交"); return; }
   }
@@ -139,8 +153,37 @@ function resetProgress() {
   if (!window.confirm("确定要重置所有练习进度吗？\n\n将清空：做题记录、错题本、收藏、模拟考试与历史成绩。此操作不可撤销。")) return;
   state.records = {}; state.drafts = {}; state.favorites = [];
   state.exam = null; state.examHistory = []; state.currentId = null;
-  state.mode = "practice"; state.filter = "all";
+  state.mode = "practice"; state.filter = "all"; state.searchQuery = ""; state.reciteMode = false;
+  orderInitCache = {};
   save(); render(); toast("已重置全部进度");
+}
+function importProgress(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function () {
+    try {
+      const data = JSON.parse(String(reader.result || "{}"));
+      if (!data || typeof data !== "object") throw new Error("格式无效");
+      if (!data.records && !data.favorites && !data.examHistory) throw new Error("未找到刷题记录字段");
+      if (!window.confirm("将用备份文件恢复做题记录、收藏与历史成绩（覆盖当前进度），确认继续吗？")) return;
+      const nextRecords = {};
+      if (data.records && typeof data.records === "object") {
+        Object.keys(data.records).forEach(k => {
+          if (BANK_BY_ID[k] && data.records[k] && typeof data.records[k] === "object") nextRecords[k] = data.records[k];
+        });
+      }
+      state.records = nextRecords;
+      state.favorites = Array.isArray(data.favorites) ? data.favorites.filter(id => !!BANK_BY_ID[id]) : [];
+      state.examHistory = Array.isArray(data.examHistory) ? data.examHistory.slice(0, 30) : [];
+      state.drafts = {};
+      orderInitCache = {};
+      save(); render();
+      toast("已导入 " + Object.keys(state.records).length + " 条作答记录");
+    } catch (err) {
+      toast("导入失败：" + err.message);
+    }
+  };
+  reader.readAsText(file, "utf-8");
 }
 function exportProgress() {
   const payload = { exportedAt: new Date().toISOString(), bank: "B2C跨境题库", total: BANK.length,
@@ -178,8 +221,13 @@ function handleAction(act, el) {
     case "filter": setFilter(el.dataset.val); break;
     case "reset": resetProgress(); break;
     case "export": exportProgress(); break;
+    case "import": { const inp = document.getElementById("importFile"); if (inp) { inp.value = ""; inp.click(); } break; }
+    case "toggle-recite": state.reciteMode = !state.reciteMode; save(); render(); break;
+    case "clear-search": state.searchQuery = ""; state.currentId = null; save(); render(); break;
     case "order-up": if (q) orderMove(q, Number(el.dataset.idx), -1); break;
     case "order-down": if (q) orderMove(q, Number(el.dataset.idx), 1); break;
+    case "order-shuffle": if (q) orderShuffle(q); break;
+    case "order-confirm": if (q) orderConfirm(q); break;
     case "match-pick": if (q) matchPick(el.dataset.side, el.dataset.key); break;
     case "clear-match": if (q) { clearDraft(q); matchSel = { qid: q.id, side: null, key: null }; save(); render(); } break;
     case "close-modal": closeModal(); break;

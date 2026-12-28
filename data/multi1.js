@@ -28,6 +28,7 @@ window.QUESTIONS = (window.QUESTIONS || []).concat([
   },
   {
     id: 26, type: "multiple", score: 1.5, topic: "促销活动",
+    flag: "outdated", flagNote: "最容易过时的一题！Giveaway（抽奖）已于 2019 年 10 月永久下线，独立 Free Shipping 促销也已从后台移除（需在运费模板设置）。考试按旧教材口径仍选 ABCD。",
     stem: "亚马逊自主促销（Promotion）包括（　）。",
     options: [
       "买赠（Buy One Get One）",
@@ -36,7 +37,7 @@ window.QUESTIONS = (window.QUESTIONS || []).concat([
       "免运费（Free Shipping）"
     ],
     answer: "ABCD",
-    analysis: "亚马逊卖家自主设置的促销工具包括买一送一（Buy One Get One）、满减及折扣（Percentage Off）、抽奖（Giveaway）和免运费（Free Shipping）等，均属于卖家自主促销（区别于平台大促）。故选 ABCD。"
+    analysis: "按旧版跨境电商教材口径，亚马逊卖家自主促销（Promotions）包含买一送一（Buy One Get One）、满减及折扣（Percentage Off）、抽奖（Giveaway）和免运费（Free Shipping）四项，故选 ABCD。\n【2026 现行规则提醒】\n• C 抽奖（Amazon Giveaway）已于 2019 年 10 月被亚马逊永久关闭；\n• D 独立免运费促销工具已下线，现需通过运费模板/Shipping Settings 设为 0 运费；\n• B 无领取码的 Percentage Off 促销已调整为至少购买 2 件起，单件折扣需配合领取码或 Coupons。"
   },
   {
     id: 27, type: "multiple", score: 1.5, topic: "竞品分析",

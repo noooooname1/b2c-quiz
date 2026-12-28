@@ -1,6 +1,8 @@
 /* ============ 模拟考试：抽题、设置弹窗、计时、交卷 ============ */
 function pickExamIds(countKey) {
   if (!countKey || countKey === "full") return BANK.map(q => q.id);
+  if (countKey === "flagged") return shuffle(flaggedIds());
+  if (countKey === "wrong") return shuffle(wrongIds());
   const quota = EXAM_QUOTA[countKey] || EXAM_QUOTA["20"];
   let ids = [];
   TYPE_ORDER.forEach(t => {
@@ -23,20 +25,37 @@ function openExamSetup() {
 }
 function renderExamModal() {
   const s = state.examSettings;
+  const fCount = flaggedIds().length;
+  const wCount = wrongIds().length;
+  if ((s.count === "wrong" && !wCount) || (s.count === "flagged" && !fCount)) s.count = "20";
   const count = String(s.count), minutes = String(s.minutes);
   const pill = (act, val, cur, label) =>
     '<button type="button" class="choice-pill' + (String(cur) === String(val) ? " active" : "") +
     '" data-act="' + act + '" data-val="' + val + '">' + label + "</button>";
-  const html = '<h3>模拟考试设置</h3><p class="modal-sub">系统按题型随机抽题，交卷后统一判分并给出解析，答错的题自动进入错题本。</p>' +
+  let histHtml = "";
+  if (state.examHistory.length) {
+    const rows = state.examHistory.slice(0, 6).map(h => {
+      const d = new Date(h.date);
+      const ds = (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      const scoreTxt = h.earned != null && h.possible ? (h.earned + "/" + h.possible + "分") : (h.percent + "%");
+      return '<div class="eh-row"><span>' + ds + '</span><span>答对 <b>' + h.correct + "/" + h.total + "</b></span>" +
+        '<span class="eh-score">' + scoreTxt + '</span><span class="eh-time">' + fmtDuration(h.elapsedSec || 0) + "</span></div>";
+    }).join("");
+    histHtml = '<div class="exam-history"><div class="eh-title">最近成绩（共 ' + state.examHistory.length + " 次）</div>" + rows + "</div>";
+  }
+  const html = '<h3>模拟考试设置</h3><p class="modal-sub">系统按题型随机抽题，交卷后同时计算原卷加权分与答对题数；答错题自动进入错题本。</p>' +
     '<div class="form-row"><label>题量</label><div class="choice-row">' +
     pill("exam-count", "full", count, "全部 " + BANK.length + " 题") +
     pill("exam-count", "20", count, "随机 20 题") +
-    pill("exam-count", "10", count, "随机 10 题") + "</div></div>" +
+    pill("exam-count", "10", count, "随机 10 题") +
+    (fCount ? pill("exam-count", "flagged", count, "重点/新规 " + fCount + " 题") : "") +
+    (wCount ? pill("exam-count", "wrong", count, "错题重考 " + wCount + " 题") : "") + "</div></div>" +
     '<div class="form-row"><label>限时</label><div class="choice-row">' +
     pill("exam-minutes", "0", minutes, "不限时") +
     pill("exam-minutes", "15", minutes, "15 分钟") +
     pill("exam-minutes", "30", minutes, "30 分钟") +
     pill("exam-minutes", "60", minutes, "60 分钟") + "</div></div>" +
+    histHtml +
     '<div class="modal-actions"><button type="button" class="ghost" data-act="close-modal">取消</button>' +
     '<button type="button" class="primary" data-act="start-exam">开始考试</button></div>';
   document.getElementById("modalCard").innerHTML = html;
@@ -69,11 +88,13 @@ function finishExam(auto) {
     state.records[id] = { user: user, correct: ok, ts: now, fromExam: true };
   });
   const total = ex.ids.length;
+  const sc = calcScore(ex.ids, q => ex.answers[q.id] != null ? ex.answers[q.id] : null);
+  const scorePct = sc.possible ? Math.round(sc.earned / sc.possible * 1000) / 10 : 0;
   const elapsed = Math.round((now - ex.startedAt) / 1000);
   const elapsedSec = ex.limitMin ? Math.min(elapsed, ex.limitMin * 60) : elapsed;
   ex.submitted = true; ex.autoSubmitted = !!auto; ex.finishedAt = now;
-  ex.result = { correctCount: correctCount, total: total, percent: total ? Math.round(correctCount / total * 1000) / 10 : 0, elapsedSec: elapsedSec };
-  state.examHistory.unshift({ date: now, total: total, correct: correctCount, percent: ex.result.percent, elapsedSec: elapsedSec, auto: !!auto });
+  ex.result = { correctCount: correctCount, total: total, percent: scorePct, earned: sc.earned, possible: sc.possible, elapsedSec: elapsedSec };
+  state.examHistory.unshift({ date: now, total: total, correct: correctCount, percent: scorePct, earned: sc.earned, possible: sc.possible, elapsedSec: elapsedSec, auto: !!auto });
   state.examHistory = state.examHistory.slice(0, 30);
   state.currentId = ex.ids[0] != null ? ex.ids[0] : null;
   save(); render();
@@ -111,9 +132,11 @@ function renderExamBar() {
     updateExamTimer();
   } else {
     const r = ex.result || { correctCount: 0, total: ex.ids.length, percent: 0, elapsedSec: 0 };
+    const mainScore = r.earned != null && r.possible ? (r.earned + '<span style="font-size:15px;font-weight:600"> / ' + r.possible + " 分</span>") : (r.percent + '<span style="font-size:16px">分</span>');
+    const subScore = r.earned != null && r.possible ? ("按原卷分值折合 " + r.percent + "%") : "百分制得分";
     bar.className = "exam-result";
-    bar.innerHTML = '<div><div class="score-big">' + r.percent + '<span style="font-size:16px">分</span></div>' +
-      '<div class="score-sub">百分制得分</div></div>' +
+    bar.innerHTML = '<div><div class="score-big">' + mainScore + "</div>" +
+      '<div class="score-sub">' + subScore + "</div></div>" +
       '<div class="info">答对 <b>' + r.correctCount + "</b> / " + r.total + " 题　·　用时 <b>" + fmtDuration(r.elapsedSec) + "</b>" +
       (ex.autoSubmitted ? '　·　<span style="color:#dc2626">时间到自动交卷</span>' : "") +
       "<br>可以逐题查看对错与解析；答错的题会自动进入错题本。</div>" +

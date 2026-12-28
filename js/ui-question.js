@@ -2,33 +2,43 @@
 function truncateText(t, n) { t = String(t == null ? "" : t); return t.length > n ? t.slice(0, n) + "…" : t; }
 
 function ensureOrderDraft(q) {
-  let seq = getDraft(q);
-  if (Array.isArray(seq) && seq.length === q.items.length) return seq;
+  const saved = getDraft(q);
+  if (Array.isArray(saved) && saved.length === q.items.length) return saved;
+  if (Array.isArray(orderInitCache[q.id]) && orderInitCache[q.id].length === q.items.length) return orderInitCache[q.id];
   let arr = shuffle(q.items.map(i => i.key));
   if (arr.join("|") === q.answer.join("|")) {
     arr = shuffle(q.items.map(i => i.key));
     if (arr.join("|") === q.answer.join("|")) arr = arr.slice().reverse();
   }
-  setDraft(q, arr); save();
+  orderInitCache[q.id] = arr;
   return arr;
 }
-function renderOrderArea(q, user, locked) {
+function renderOrderArea(q, user, locked, isRecite) {
+  const isTouched = Array.isArray(getDraft(q)) && getDraft(q).length === q.items.length;
   const seq = locked ? (Array.isArray(user) ? user.slice() : []) : ensureOrderDraft(q).slice();
   if (locked) {
+    const right = q.answer.map((key, i) => {
+      const it = q.items.find(x => x.key === key);
+      return '<div class="sort-item locked ok"><span class="sort-idx">' + (i + 1) + '</span><span class="sort-key">' + key + '</span><span class="sort-text">' + esc(it.text) + "</span></div>";
+    }).join("");
+    if (isRecite) {
+      return '<div class="order-area"><div class="zone-title">正确顺序</div><div class="sort-list static">' + right + "</div></div>";
+    }
     const rows = seq.length ? seq.map((key, i) => {
       const it = q.items.find(x => x.key === key); if (!it) return "";
       const ok = q.answer[i] === key;
       return '<div class="sort-item locked ' + (ok ? "ok" : "err") + '"><span class="sort-idx">' + (i + 1) + '</span><span class="sort-key">' + key + '</span><span class="sort-text">' + esc(it.text) +
         '</span><span class="sort-mark">' + (ok ? "✓" : "✗") + "</span></div>";
     }).join("") : '<div class="pool-empty">未作答</div>';
-    const right = q.answer.map((key, i) => {
-      const it = q.items.find(x => x.key === key);
-      return '<div class="sort-item locked ok"><span class="sort-idx">' + (i + 1) + '</span><span class="sort-key">' + key + '</span><span class="sort-text">' + esc(it.text) + "</span></div>";
-    }).join("");
     return '<div class="order-area"><div class="zone-title">你的排序（' + (seq.length ? "逐项对照" : "未作答") + '）</div><div class="sort-list static">' + rows +
       '</div><div class="zone-title" style="margin-top:12px">正确顺序</div><div class="sort-list static">' + right + "</div></div>";
   }
-  let html = '<div class="order-hint">✋ <b>拖动 ⠿ 手柄或卡片</b>调整先后顺序（手机上拖手柄，也可用 ↑ ↓ 按钮）；排好后点击「提交答案」。</div><div class="sort-list" id="sortList">';
+  const examUntouchedBtn = (isExamRunning() && !isTouched)
+    ? '<button type="button" class="ghost mini-ghost" data-act="order-confirm">确认当前顺序</button>'
+    : "";
+  const stateTxt = isExamRunning() ? (isTouched ? '<span class="order-tag ok">已确认/已调整</span>' : '<span class="order-tag">未调整（暂未计入已答）</span>') : "";
+  let html = '<div class="order-hint">✋ <b>拖动 ⠿ 手柄或卡片</b>调整先后顺序（手机上拖手柄，也可用 ↑ ↓ 按钮）。' + stateTxt +
+    '<span class="order-tools"><button type="button" class="ghost mini-ghost" data-act="order-shuffle">🔀 打乱重排</button>' + examUntouchedBtn + '</span></div><div class="sort-list" id="sortList">';
   html += seq.map((key, i) => {
     const it = q.items.find(x => x.key === key);
     return '<div class="sort-item" draggable="true" data-key="' + key + '"><span class="sort-handle" title="拖动排序">⠿</span><span class="sort-idx">' + (i + 1) +
@@ -61,7 +71,7 @@ function renderMatchArea(q, user, locked) {
       const ok = rk === q.answer[l.key];
       cls += ok ? " ok" : " err";
       const cr = q.right.find(r => r.key === q.answer[l.key]);
-      extra = ok ? "" : '<span class="mi-fix">应连 <b>' + q.answer[l.key] + "</b> " + esc(truncateText(cr ? cr.text : "", 24)) + "</span>";
+      extra = ok ? "" : '<span class="mi-fix" title="' + esc(cr ? cr.text : "") + '">应连 <b>' + q.answer[l.key] + "</b> " + esc(truncateText(cr ? cr.text : "", 24)) + "</span>";
     }
     return '<button type="button" class="' + cls + '" style="--pc:' + colorByLeft[l.key] + '" data-act="match-pick" data-side="left" data-key="' + l.key + '"' + (locked ? " disabled" : "") + ">" +
       '<span class="mi-key">' + l.key + '</span><span class="mi-text">' + esc(l.text) + "</span>" +
@@ -123,8 +133,9 @@ function drawMatchLines() {
   if (!board || !svg) return;
   const q = currentQuestion();
   if (!q || q.type !== "match") return;
-  const locked = isLocked(q);
-  const user = getUser(q);
+  const isRecite = state.mode === "practice" && state.reciteMode;
+  const locked = isLocked(q) || isRecite;
+  const user = isRecite ? q.answer : getUser(q);
   const map = (user && typeof user === "object") ? user : {};
   const br = board.getBoundingClientRect();
   if (br.width === 0 || br.height === 0) return;
@@ -150,7 +161,19 @@ function drawMatchLines() {
   svg.innerHTML = out;
 }
 
-function renderResult(q) {
+function flagCalloutHtml(q) {
+  if (!q || !q.flag || !q.flagNote) return "";
+  return '<div class="flag-callout f-' + q.flag + '"><b>⚠ ' + esc(FLAG_LABEL[q.flag] || "注意") + "：</b>" + esc(q.flagNote) + "</div>";
+}
+
+function renderResult(q, isRecite) {
+  if (isRecite) {
+    return '<div class="result recite">' +
+      '<div class="result-title">📖 背题参考' + (q.score ? '<span class="pts">本题 ' + q.score + " 分</span>" : "") + "</div>" +
+      '<div class="answer-line">参考答案：<span class="ans-ok">' + esc(answerKeyText(q)) + "</span></div>" +
+      '<div class="analysis"><b>解析：</b>' + esc(q.analysis) + "</div>" +
+      flagCalloutHtml(q) + "</div>";
+  }
   let user = null, correct = false;
   if (state.mode === "exam" && state.exam) {
     user = state.exam.answers[q.id] != null ? state.exam.answers[q.id] : null;
@@ -164,7 +187,8 @@ function renderResult(q) {
     '<div class="result-title">' + (correct ? "✅ 回答正确" : "❌ 回答错误") + (q.score ? '<span class="pts">本题 ' + q.score + " 分</span>" : "") + "</div>" +
     '<div class="answer-line">你的答案：<span class="' + (correct ? "ans-ok" : "ans-bad") + '">' + esc(userAnswerText(q, user)) + "</span></div>" +
     '<div class="answer-line">正确答案：<span class="ans-ok">' + esc(answerKeyText(q)) + "</span></div>" +
-    '<div class="analysis"><b>解析：</b>' + esc(q.analysis) + "</div></div>";
+    '<div class="analysis"><b>解析：</b>' + esc(q.analysis) + "</div>" +
+    flagCalloutHtml(q) + "</div>";
 }
 
 function emptyState() {
@@ -177,14 +201,17 @@ function emptyState() {
 function renderQuestion(q) {
   const card = document.getElementById("questionCard");
   if (!q) { card.innerHTML = emptyState(); return; }
-  const locked = isLocked(q);
+  const isRecite = state.mode === "practice" && state.reciteMode;
+  const locked = isLocked(q) || isRecite;
   const running = isExamRunning();
-  const user = getUser(q);
+  const user = isRecite && q.type === "order" ? q.answer : (isRecite && q.type === "match" ? q.answer : getUser(q));
   const isFav = state.favorites.includes(q.id);
+  const flagBadge = q.flag ? '<span class="flag-badge f-' + q.flag + '" title="提交或开启背题模式后查看说明">' + esc(FLAG_LABEL[q.flag] || "重点") + "</span>" : "";
   let html = '<div class="q-head"><span class="type-badge t-' + q.type + '">' + TYPE_LABEL[q.type] + "</span>" +
     '<span class="q-id">第 ' + q.id + " 题</span>" +
     (q.score ? '<span class="q-score">' + q.score + " 分</span>" : "") +
     (q.topic ? '<span class="topic">' + esc(q.topic) + "</span>" : "") +
+    flagBadge +
     '<button type="button" class="fav-btn' + (isFav ? " on" : "") + '" data-act="toggle-fav">' + (isFav ? "★ 已收藏" : "☆ 收藏") + "</button></div>";
   html += '<h2 class="stem">' + esc(q.stem) + "</h2>";
   const imgs = q.images ? q.images : (q.image ? [q.image] : []);
@@ -193,12 +220,14 @@ function renderQuestion(q) {
       '<figure><img class="zoomable" src="' + esc(src) + '" alt="题目图片" loading="lazy" data-cap="' + esc(q.imageCaption || "") +
       '"><figcaption>' + esc(q.imageCaption || "点击图片可放大查看") + "</figcaption></figure>").join("") + "</div>";
   }
-  if (q.type === "order") html += renderOrderArea(q, user, locked);
+  if (q.type === "order") html += renderOrderArea(q, user, locked, isRecite);
   else if (q.type === "match") html += renderMatchArea(q, user, locked);
   else html += '<div class="options">' + optionsHtml(q, user, locked) + "</div>";
-  if (locked) {
+  if (isRecite) {
+    html += renderResult(q, true);
+  } else if (locked) {
     if (state.mode !== "exam") html += '<div class="q-actions"><button type="button" class="ghost" data-act="redo">🔄 重做本题</button></div>';
-    html += renderResult(q);
+    html += renderResult(q, false);
   } else if (running) {
     html += '<div class="q-actions"><span class="hint">✍️ 考试进行中：作答已自动保存，交卷后统一判分。</span></div>';
   } else {
@@ -215,7 +244,7 @@ function renderPager(q) {
   if (!q) { pager.innerHTML = ""; return; }
   const ids = getList(); const idx = ids.indexOf(q.id);
   pager.innerHTML = '<button type="button" class="ghost" data-act="prev"' + (idx <= 0 ? " disabled" : "") + ">← 上一题</button>" +
-    '<span class="pager-info">第 ' + (idx + 1) + " / " + ids.length + " 题</span>" +
+    '<span class="pager-info">第 ' + (idx + 1) + " / " + ids.length + ' 题<span class="shortcut-tip"> · 快捷键：1-4 选择 / Enter 提交或下一题 / ←→ 切题 / F 收藏</span></span>' +
     '<button type="button" class="ghost" data-act="next"' + (idx >= ids.length - 1 ? " disabled" : "") + ">下一题 →</button>";
 }
 

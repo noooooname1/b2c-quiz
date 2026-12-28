@@ -9,10 +9,11 @@ window.QUESTIONS = (window.QUESTIONS || []).concat([
   },
   {
     id: 11, type: "single", score: 1, topic: "平台认知",
+    flag: "outdated", flagNote: "考试按历史定位选 Wish；注：Wish 近年业务收缩，已于 2024 年被 Qoo10 收购。",
     stem: "以下专注于移动端的跨境电商B2C平台是（　）。",
     options: ["亚马逊", "Wish", "eBay", "AliExpress"],
     answer: "B",
-    analysis: "Wish 是以移动端购物起家的跨境电商 B2C 平台，主打移动端、算法推荐和低价商品；亚马逊、eBay、速卖通均为全端平台。故选 B。"
+    analysis: "Wish 是以移动端购物起家的跨境电商 B2C 平台，主打移动端、算法推荐和低价商品；亚马逊、eBay、速卖通均为全端平台。（背景补充：Wish 近年已于 2024 年被 Qoo10 收购，但作为教材经典考点仍选 B。）"
   },
   {
     id: 12, type: "single", score: 1, topic: "营销活动",
@@ -60,6 +61,6 @@ window.QUESTIONS = (window.QUESTIONS || []).concat([
       "20cm*30cm*40cm,2kg"
     ],
     answer: "D",
-    analysis: "E邮宝（ePacket）寄递限制：单件重量不超过 2kg；长、宽、高之和不超过 90cm，且最长边不超过 60cm。逐项判断：A 三边和 100cm 超限；B 最长边 65cm 超限；C 三边和 95cm 超限；D 三边和 20+30+40=90cm，最长边 40cm，重量 2kg，符合要求。故选 D。"
+    analysis: "E邮宝（ePacket）常规寄递限制：单件重量不超过 2kg；非圆筒包裹长、宽、高之和不超过 90cm，且最长边不超过 60cm。逐项判断：A 三边和 100cm 超限；B 最长边 65cm 超限；C 三边和 95cm 且最长边 65cm 超限；D 三边和 20+30+40=90cm，最长边 40cm，重量 2kg，符合要求。（提示：部分特定路向实务限重会动态调整，但考试按 2kg / 90cm / 60cm 标准。）故选 D。"
   }
 ]);

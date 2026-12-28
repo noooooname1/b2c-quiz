@@ -4,8 +4,10 @@ const BANK_BY_ID = {};
 BANK.forEach(q => { BANK_BY_ID[q.id] = q; });
 const STORAGE_KEY = "b2c_quiz_state_v1";
 const TYPE_LABEL = { single: "单选题", multiple: "多选题", judge: "判断题", order: "排序题", match: "连线题" };
+const FLAG_LABEL = { outdated: "规则已变", disputed: "争议题", typo: "原卷勘误" };
 const TYPE_ORDER = ["single", "multiple", "judge", "order", "match"];
 const MISSING_IDS = [1, 5, 22];
+const TOTAL_POSSIBLE_SCORE = BANK.reduce((s, q) => s + (Number(q.score) || 0), 0);
 /* 模拟考试抽题配额：按题型分层随机 */
 const EXAM_QUOTA = {
   "20": { single: 8, multiple: 4, judge: 4, order: 1, match: 3 },
@@ -13,7 +15,7 @@ const EXAM_QUOTA = {
 };
 
 function defaultState() {
-  return { mode: "practice", filter: "all", currentId: null, records: {}, favorites: [],
+  return { mode: "practice", filter: "all", searchQuery: "", reciteMode: false, currentId: null, records: {}, favorites: [],
     drafts: {}, exam: null, examHistory: [], examSettings: { count: "20", minutes: 30 } };
 }
 function loadState() {
@@ -28,6 +30,8 @@ function loadState() {
     if (!Array.isArray(st.examHistory)) st.examHistory = [];
     if (!st.examSettings || typeof st.examSettings !== "object") st.examSettings = { count: "20", minutes: 30 };
     if (!["practice", "exam", "wrong", "favorite"].includes(st.mode)) st.mode = "practice";
+    if (typeof st.searchQuery !== "string") st.searchQuery = "";
+    st.reciteMode = !!st.reciteMode;
     Object.keys(st.records).forEach(k => { if (!BANK_BY_ID[k] || !st.records[k]) delete st.records[k]; });
     if (st.exam && !Array.isArray(st.exam.ids)) st.exam = null;
     if (st.mode === "exam" && !st.exam) st.mode = "practice";
@@ -115,6 +119,33 @@ function userAnswerText(q, user) {
   return String(user);
 }
 
+function calcScore(ids, getAns) {
+  let earned = 0, possible = 0;
+  ids.forEach(id => {
+    const q = BANK_BY_ID[id];
+    if (!q) return;
+    const pts = Number(q.score) || 0;
+    possible += pts;
+    if (isCorrectAnswer(q, getAns(q))) earned += pts;
+  });
+  return { earned: Math.round(earned * 10) / 10, possible: Math.round(possible * 10) / 10 };
+}
+function flaggedIds() {
+  return BANK.filter(q => !!q.flag).map(q => q.id);
+}
+function matchesSearch(q, kw) {
+  if (!kw) return true;
+  const s = kw.trim().toLowerCase();
+  if (!s) return true;
+  const parts = [String(q.id), "第" + q.id + "题", q.topic || "", q.stem || "", q.analysis || "", q.flagNote || "",
+    FLAG_LABEL[q.flag] || "", TYPE_LABEL[q.type] || ""];
+  if (Array.isArray(q.options)) parts.push(q.options.join(" "));
+  if (Array.isArray(q.items)) parts.push(q.items.map(i => i.text).join(" "));
+  if (Array.isArray(q.left)) parts.push(q.left.map(i => i.text).join(" "));
+  if (Array.isArray(q.right)) parts.push(q.right.map(i => i.text).join(" "));
+  return parts.join(" ").toLowerCase().includes(s);
+}
+
 /* ---------- 题目列表与当前题 ---------- */
 function wrongIds() {
   return BANK.filter(q => state.records[q.id] && state.records[q.id].correct === false).map(q => q.id);
@@ -122,7 +153,10 @@ function wrongIds() {
 function getList() {
   let ids = [];
   if (state.mode === "practice") {
-    ids = BANK.filter(q => state.filter === "all" || q.type === state.filter).map(q => q.id);
+    ids = BANK.filter(q => {
+      const okType = state.filter === "all" || (state.filter === "flagged" ? !!q.flag : q.type === state.filter);
+      return okType && matchesSearch(q, state.searchQuery);
+    }).map(q => q.id);
   } else if (state.mode === "wrong") {
     ids = wrongIds();
   } else if (state.mode === "favorite") {
@@ -179,3 +213,4 @@ function optionsHtml(q, user, locked) {
 /* 界面临时状态（不写入本地存储） */
 let matchSel = { qid: null, side: null, key: null };
 let dragState = { key: null, overKey: null, after: false };
+let orderInitCache = {};
